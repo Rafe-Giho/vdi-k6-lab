@@ -1,0 +1,19 @@
+x-live: &live
+  environment: {LIVE: "1"}
+  volumes:
+    - ./input/scope.json:/scope.json:ro
+services:
+  init: *live
+  portal: *live
+  runner:
+    environment:
+      LIVE: "1"
+      ALLOW_DELETE: "0"
+      ALLOW_POWER: "0"
+    networks: [private,oci]
+    volumes:
+      - ./input/scope.json:/scope.json:ro
+      - ./input:/run/input:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+networks:
+  oci: {}

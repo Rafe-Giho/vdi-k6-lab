@@ -1,0 +1,33 @@
+{
+  "purpose": "pilot",
+  "item": 1,
+  "region": "__REGION__",
+  "tenant": "__TENANT__",
+  "domain": "__DOMAIN__",
+  "compartment": "__COMP__",
+  "pool": "",
+  "poolId": "",
+  "compartmentId": "",
+  "domainId": "",
+  "groupId": "",
+  "host": "",
+  "workers": [
+    "lab-k6-worker"
+  ],
+  "accounts": [],
+  "playwright": [],
+  "endpoint": "edge",
+  "media": {
+    "videoId": "https://chzzk.naver.com/video/16662781",
+    "calibrated": false,
+    "width": 1920,
+    "height": 1080,
+    "play": [],
+    "park": [],
+    "shortcut": [],
+    "pageField": [],
+    "video": [],
+    "stats": [],
+    "paper": []
+  }
+}

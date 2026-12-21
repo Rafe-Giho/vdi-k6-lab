@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">
+  <title>__TITLE__</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <a class="brand" href="#home">
+      __LOGO__<span>__TITLE__</span>
+    </a>
+    <nav aria-label="주요 메뉴">
+      <a href="#home" aria-current="page">시험 현황</a><a href="#console">k6 콘솔</a><a href="#results">시험 결과</a><a href="#inventory">VDI 목록</a>
+      <a href="#environment" aria-label="환경 구성도"><span><span class="navPrefix">환경 </span>구성도</span></a>
+    </nav>
+    <a class="grafana" href="/grafana/d/lab-k6/?orgId=1&amp;refresh=10s&amp;timezone=Asia%2FSeoul" target="_blank" rel="noopener">Grafana <span>대시보드</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4 9 15M10 5H4v15h15v-6"/></svg>
+    </a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <h1 id="pageTitle">BMT 시험 현황</h1>
+    <div class="sync"><span id="sync">OCI 연결 확인 중</span>
+      <button type="button" id="refresh" aria-label="최신 수집값 불러오기" title="최신 수집값 불러오기">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M5 9a7.8 7.8 0 0 1 15 1M19 15a7.8 7.8 0 0 1-15-1"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="warning" role="status" hidden></div>
+  <div id="progress" role="region" aria-label="실행 현황" aria-live="polite" hidden></div>
+  <section id="heldPanel" aria-labelledby="heldTitle" hidden>
+    <div>
+      <h2 id="heldTitle"></h2>
+      <p id="heldHint"></p>
+    </div>
+  </section>
+  <section id="samplePanel" aria-labelledby="sampleTitle" hidden>
+    <div class="sampleTop"><h2 id="sampleTitle">6번 고객 지정 3명 선택</h2>
+      <strong id="sampleTime"></strong></div>
+    <p id="sampleState" role="status"></p>
+    <form id="sampleForm" hidden>
+      <label>세션 1<select id="sample1" required></select></label>
+      <label>세션 2<select id="sample2" required></select></label>
+      <label>세션 3<select id="sample3" required></select></label>
+      <button type="submit" class="btn primary" id="sampleSend" disabled>3명 확정 후 PDF 실행</button>
+    </form>
+    <p id="sampleError" role="alert" hidden></p>
+  </section>
+
+  <div class="page" id="home">
+    <div class="overview">
+      <section id="tests" aria-labelledby="scenarioTitle">
+        <div class="line"><h2 id="scenarioTitle">시험 시나리오</h2><span id="runner" class="signal">실행기 확인 중</span></div>
+        <div id="cards"></div>
+      </section>
+      <section id="insight" aria-labelledby="focusTitle">
+        <div class="line">
+          <h2 id="focusTitle">최근 실행</h2>
+          <div class="pickerNav" id="pickerNav">
+            <button type="button" id="prevRun" aria-label="이전 시험 번호" title="이전 시험 번호">‹</button>
+            <select id="runPicker" aria-label="시험 번호로 이동"></select>
+            <button type="button" id="nextRun" aria-label="다음 시험 번호" title="다음 시험 번호">›</button>
+          </div>
+        </div>
+        <div id="focusBody"></div>
+      </section>
+    </div>
+    <section class="pool" aria-label="데스크톱 풀 현황">
+      <div class="poolHead">
+        <div class="poolName"><strong id="pool">데스크톱 풀</strong><span id="state">조회 중</span></div>
+        <a class="textLink" href="#inventory">VDI 목록 보기<span aria-hidden="true">›</span></a>
+      </div>
+      <div class="allocation">
+        <div class="poolTotal">
+          <span>전체 VDI</span>
+          <div><strong id="total">—</strong><span id="limit"></span></div>
+        </div>
+        <div class="distribution">
+          <div id="capacity" role="img" aria-label="VDI 상태 분포"></div>
+          <div id="legend"></div>
+        </div>
+      </div>
+      <div class="facts">
+        <div id="poolDetails"></div>
+        <div id="vm"></div>
+      </div>
+    </section>
+    <section id="recent">
+      <div class="line"><h2>최근 실행 기록</h2><a href="#results" class="textLink" id="showAll">전체 결과 보기<span aria-hidden="true">›</span></a></div>
+      <div id="recentRows" class="runGrid"></div>
+    </section>
+  </div>
+  <section class="page" id="console" hidden>
+    <div class="tools traceTools">
+      <select id="traceSelect" aria-label="콘솔에 표시할 시험"></select>
+      <button id="replay" class="btn primary" type="button">기록 재생</button>
+    </div>
+    <div id="consoleRecovery" hidden></div>
+    <div id="consoleRun">
+    <h2 id="consoleTitle"></h2>
+    <div id="scenarioSummary" hidden></div>
+    <div id="traceRounds" hidden></div>
+    <section id="loginSummary" aria-label="1번 로그인 시간 5회 측정 결과" hidden></section>
+    <section id="stageFlow" aria-label="단계별 진행 상황" hidden></section>
+    <div class="screen">
+      <div class="terminal">
+        <div class="termTop"><strong id="terminalTitle">k6 Browser</strong><span id="termState">연결 대기</span></div>
+        <div class="traceHead"><span>시각 / 경과 시간</span><span>단계별 누적 인원</span></div>
+        <div id="termBody" tabindex="0" aria-label="시험 진행 기록"><div id="output"></div></div>
+      </div>
+      <aside>
+        <div class="line"><h2>측정 결과</h2><a class="textLink" id="traceReport" target="_blank" rel="noopener" hidden>증적 보고서 ↗</a></div>
+        <div id="measure"></div>
+        <p id="meaning"></p>
+      </aside>
+    </div>
+    <details><summary>k6 실행 명령</summary><pre id="command"></pre></details>
+    </div>
+  </section>
+
+  <section class="page" id="environment" aria-label="BMT 시험 환경" hidden>
+    <div class="ociRegion">
+      <div class="regionTitle">
+        <h2>
+          <svg viewBox="0 0 42 32" aria-hidden="true" width="37" height="29" fill="none" stroke="currentColor" stroke-width="2.8">
+            <path d="M11 27a8 8 0 0 1-1-16 11 11 0 0 1 21.5 1A7.5 7.5 0 1 1 32 27z"/>
+          </svg>
+          OCI 리전 <span>__REGION__</span>
+        </h2>
+      </div>
+      <div class="ociFlow">
+        <section class="vcnZone" aria-labelledby="runnerVcn">
+          <div class="vcnHead">
+            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+              <g id="networkTree" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linejoin="round">
+                <rect x="9" y="2" width="8" height="6" rx="1"/>
+                <path d="M13 8v5M5 18v-5h16v5"/>
+                <rect x="1.5" y="18" width="7" height="6" rx="1"/><rect x="17.5" y="18" width="7" height="6" rx="1"/>
+              </g>
+            </svg>
+            <h3 id="runnerVcn">Runner VCN</h3><span>공용 서브넷</span>
+          </div>
+          <div class="vcnBody">
+            <svg class="envArt" viewBox="0 0 128 82" aria-hidden="true">
+              <g fill="#dae7f5">
+                <rect x="47" y="5" width="71" height="21" rx="4"/>
+                <rect x="47" y="30" width="71" height="21" rx="4"/>
+                <rect x="47" y="55" width="71" height="21" rx="4"/>
+              </g>
+              <path d="M57 15.5h18M92 15.5h3m-3 25h3m-3 25h3"/>
+              <g fill="#08795e" stroke="none"><circle cx="107" cy="15.5" r="3"/><circle cx="107" cy="40.5" r="3"/><circle cx="107" cy="65.5" r="3"/></g>
+              <rect x="8" y="23" width="73" height="52" rx="5" fill="white"/>
+              <path d="M8 36h73M16 30h1m6 0h1m6 0h1"/>
+              <path d="m22 46 11 9-11 9m20-1h18" stroke="#ed5c18" stroke-width="4"/>
+            </svg>
+            <div><strong>k6 시험 VM</strong><span>Docker Compose</span></div>
+          </div>
+          <div class="zoneFacts">
+            <span>시험 홈페이지와 k6 Browser</span>
+            <span>Prometheus → Grafana</span>
+          </div>
+        </section>
+        <div class="ociServices">
+          <div class="iamService">
+            <svg class="envArt" viewBox="0 0 96 66" aria-hidden="true">
+              <rect x="10" y="8" width="69" height="48" rx="5" fill="white"/>
+              <circle cx="31" cy="26" r="8" fill="#e0eaf6"/>
+              <path d="M18 46a13 10 0 0 1 26 0z" fill="#e0eaf6"/>
+              <path d="M52 22h16m-16 8h10"/>
+              <path d="M64 46a12 12 0 1 1 9 12L69 62H55v-8z" fill="#ff9c62"/>
+              <circle cx="78" cy="45" r="2" fill="white"/>
+            </svg>
+            <div><strong>OCI IAM 인증</strong><span>시험 계정 <b id="mapUsers">—</b></span></div>
+          </div>
+          <div class="desktopService">
+            <svg class="envArt" viewBox="0 0 100 66" aria-hidden="true">
+              <path d="M28 51a17 17 0 0 1-1-34 24 24 0 0 1 45 4 15 15 0 1 1 2 30z" fill="#e0eaf6"/>
+              <path d="M50 22q8 6 18 7v10q0 15-18 23-18-8-18-23V29q10-1 18-7z" fill="white"/>
+              <path d="m42 40 6 6 11-12" stroke="#ed5c18" stroke-width="4"/>
+            </svg>
+            <div><strong>Secure Desktops</strong><span>VDI 할당 및 세션 연결</span></div>
+          </div>
+        </div>
+        <section class="vcnZone" aria-labelledby="desktopVcn">
+          <div class="vcnHead">
+            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><use href="#networkTree"/></svg>
+            <h3 id="desktopVcn">Desktop VCN</h3><span>전용 서브넷</span>
+          </div>
+          <section class="desktopPool" aria-labelledby="mapPoolTitle mapPool">
+            <div class="mapPoolHead">
+              <h4 id="mapPoolTitle">Desktop Pool</h4>
+              <span id="mapPoolState" class="signal">조회 중</span>
+            </div>
+            <div id="mapPool">대상 풀 조회 중</div>
+            <div class="vcnBody">
+              <svg class="envArt" viewBox="0 0 134 66" aria-hidden="true">
+                <defs>
+                  <g id="windowsScreen">
+                    <rect x="2" y="2" width="58" height="40" rx="4" fill="#fff"/>
+                    <path d="M26 42h10l2 9H24z" fill="#dae5f0"/><path d="M19 51h24M2 35h58"/>
+                    <path d="M21 9h9v9h-9zm11 0h9v9h-9zM21 20h9v9h-9zm11 0h9v9h-9z" fill="#2673cb" stroke="none"/>
+                  </g>
+                </defs>
+                <use href="#windowsScreen" transform="translate(2 5) scale(.78)"/>
+                <use href="#windowsScreen" transform="translate(84 5) scale(.78)"/>
+                <use href="#windowsScreen" transform="translate(36 12)"/>
+              </svg>
+              <div><strong>Windows VDI</strong><span>Secure Desktops</span></div>
+            </div>
+            <dl class="poolMeasures">
+              <div><dt>최대 용량</dt><dd id="mapLimit">—</dd></div>
+              <div><dt>전체 VDI</dt><dd id="mapTotal">—</dd></div>
+              <div><dt>연결 중</dt><dd id="mapConnected">—</dd></div>
+            </dl>
+          </section>
+        </section>
+      </div>
+    </div>
+    <div class="envTools">
+      <button id="mapToggle" type="button" aria-expanded="false" aria-controls="userDesktops">
+        <span>사용자별 VDI 보기</span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 7 6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div id="userDesktops" hidden></div>
+  </section>
+
+  <section class="page" id="results" hidden>
+    <div class="line resultHeader">
+      <div class="tools trialFilters" role="search" aria-label="시험 결과 검색 및 필터">
+        <label class="trialSearch">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="findRun" type="search" aria-label="시험 번호 검색" placeholder="시험 번호 검색  예) 24" autocomplete="off">
+        </label>
+        <select id="itemFilter" aria-label="시험 결과 항목"><option value="">전체 시나리오</option></select>
+        <select id="resultState" aria-label="결과 필터">
+          <option value="all">전체 결과</option><option value="multi">여러 회차</option>
+          <option value="measured">측정값 있음</option><option value="check">확인 필요</option><option value="video">녹화 있음</option>
+        </select>
+      </div>
+      <div class="tools"><a class="btn" id="allCSV" href="/?report=all&amp;save=csv">전체 CSV 저장</a><a class="btn primary" id="allReport" href="/?report=all" target="_blank" rel="noopener">종합 보고서 ↗</a></div>
+    </div>
+    <p id="archiveError" hidden>k6 VM에 보고서를 저장하지 못했습니다. 저장 공간과 권한을 확인하세요.</p>
+    <div class="line resultMeta">
+      <select id="runOrder" aria-label="시험 번호 정렬"><option value="desc">높은 번호부터</option><option value="asc">낮은 번호부터</option></select>
+      <span id="records" role="status"></span>
+    </div>
+    <div class="runGrid" id="history" tabindex="-1"></div>
+    <div id="resultPages" role="navigation" aria-label="시험 결과 페이지" hidden></div>
+  </section>
+
+  <section class="page" id="inventory" hidden>
+    <div class="line toolbar">
+      <div class="tools"><input type="search" id="query" aria-label="VDI 검색" placeholder="계정 또는 ID 검색"><select id="stateFilter" aria-label="VDI 상태 선택"><option value="">전체 상태</option></select><span id="count"></span></div>
+      <div class="tools standbyAction">
+        <span id="standbyStatus" role="status" class="muted">상태 확인 중</span>
+        <button type="button" id="selectAllVDI" class="btn" disabled>전체 선택</button>
+        <button type="button" id="clearVDI" class="btn" disabled>선택 해제</button>
+        <button type="button" id="powerStop" class="btn" aria-haspopup="dialog" disabled>Stop</button>
+        <button type="button" id="powerStart" class="btn" aria-haspopup="dialog" disabled>Start</button>
+        <button type="button" id="cancelPower" class="btn" hidden>작업 중지</button>
+        <button type="button" id="releaseHeld" class="btn" aria-haspopup="dialog" aria-controls="releaseDialog" disabled>연결 해제</button>
+        <button id="openStandby" type="button" class="btn caution" aria-describedby="standbyStatus" aria-haspopup="dialog" aria-controls="standbyDialog">VDI 삭제</button>
+      </div>
+    </div>
+    <p id="selectionNotice" role="status" hidden></p>
+    <div class="scroll"><table class="inventory"><thead><tr><th>VDI ID (해시)</th><th>계정</th><th>OCI 상태</th><th>구분</th><th>클라이언트</th><th>마지막 연결</th><th>마지막 해제</th><th>생성 시각</th></tr></thead><tbody id="desktops"></tbody></table></div>
+  </section>
+</main>
+<footer class="wrap"><span>__TITLE__ 내부 시험</span><span>리전 (__REGION__)</span><span>한국 표준시 (KST, UTC+9)</span></footer>
+
+<dialog id="powerDialog" aria-labelledby="powerTitle">
+  <form id="powerForm">
+    <div class="line dialogTop"><h2 id="powerTitle"></h2><button type="button" id="closePower" aria-label="닫기">×</button></div>
+    <div class="formBody">
+      <p id="powerQuestion"></p>
+      <div id="powerPick"></div>
+      <p id="powerProblem" role="alert"></p>
+    </div>
+    <div class="dialogBottom"><button class="btn" type="button" id="dismissPower" autofocus>취소</button><button class="btn primary" type="submit" id="confirmPower" disabled>확인</button></div>
+  </form>
+</dialog>
+
+<dialog id="releaseDialog" aria-labelledby="releaseTitle">
+  <form id="releaseForm">
+    <div class="line dialogTop"><h2 id="releaseTitle">연결 해제</h2><button type="button" id="closeRelease" aria-label="닫기">×</button></div>
+    <div class="formBody">
+      <p id="releaseQuestion"></p>
+      <div id="releasePick"></div>
+      <p id="releaseProblem" role="alert"></p>
+    </div>
+    <div class="dialogBottom"><button class="btn" type="button" id="cancelRelease" autofocus>취소</button><button class="btn primary" type="submit" id="confirmRelease" disabled>연결 해제</button></div>
+  </form>
+</dialog>
+
+<dialog id="standbyDialog" aria-labelledby="standbyTitle">
+  <form id="standbyForm">
+    <div class="line dialogTop"><h2 id="standbyTitle">VDI 삭제</h2><button type="button" id="closeStandby" aria-label="닫기">×</button></div>
+    <div class="formBody">
+      <p id="standbyPool"></p>
+      <div id="standbyChoice" hidden>
+        <div class="tools" id="standbyFilters">
+          <select id="standbyFilter" aria-label="삭제 대상 상태">
+            <option value="">전체 상태</option><option value="free">대기</option>
+            <option value="unconnected">할당 후 미접속</option><option value="DISCONNECTED">연결 해제</option>
+          </select>
+          <button id="selectAllStandby" class="btn" type="button">전체 선택</button>
+          <button id="clearStandby" class="btn" type="button">선택 해제</button>
+        </div>
+        <p id="standbyDetail" role="status"></p>
+        <div id="standbyPick" role="group" aria-label="삭제할 VDI"></div>
+      </div>
+      <div id="standbyReview" aria-live="polite" hidden>
+        <p id="standbyRisk">VDI <strong id="standbyTarget"></strong> 영구 삭제하시겠습니까?</p>
+        <p>연결된 컴퓨트 인스턴스도 삭제됩니다. 대기 목표에 따라 새 VDI가 생성될 수 있습니다.</p>
+      </div>
+      <p id="standbyProblem" role="alert"></p>
+    </div>
+    <div class="dialogBottom"><button class="btn" type="button" id="cancelStandby">취소</button><button class="btn danger" type="submit" id="deleteStandby" disabled>영구 삭제</button></div>
+  </form>
+</dialog>
+
+<dialog id="dialog" aria-labelledby="title">
+  <form id="form">
+    <div class="line dialogTop"><h2 id="title"></h2><button type="button" id="close" aria-label="닫기">×</button></div>
+    <div class="formBody">
+      <section class="accountPane" aria-labelledby="accountTitle">
+        <div id="more" hidden>
+          <label for="extra">추가 접속 1명</label>
+          <select id="extra"></select>
+        </div>
+        <div class="line pickerTitle"><h3 id="accountTitle">실습 계정</h3><span id="directorySummary"></span></div>
+        <div class="pickerTools">
+          <label class="accountSearch">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="findUser" autocomplete="off" aria-label="계정 ID 또는 번호 범위" placeholder="ID 또는 번호 (11-30)">
+          </label>
+          <select id="userFilter" aria-label="계정 상태"><option value="">전체 상태</option></select>
+        </div>
+        <div class="selectionTools">
+          <button type="button" class="btn" id="selectAllUsers" aria-controls="users">전체 선택</button>
+          <button type="button" class="btn" id="pickUsers" aria-controls="users" hidden>검색 결과 선택</button>
+          <button type="button" id="clearUsers" aria-controls="users">전체 해제</button>
+          <span id="chosen" role="status"></span>
+        </div>
+        <div id="users" role="group" aria-labelledby="accountTitle"></div>
+        <p id="noUsers" hidden>조건에 맞는 계정이 없습니다.</p>
+      </section>
+      <section class="runReview" aria-labelledby="reviewTitle">
+        <div class="line"><h3 id="reviewTitle">실행 정보</h3></div>
+        <dl id="accountTotals">
+          <div><dt>실행 인원</dt><dd id="assignedCount"></dd></div>
+          <div id="reuseRow" hidden><dt>기존 연결 재사용</dt><dd id="reuseCount"></dd></div>
+          <div id="loginRow" hidden><dt>로그인 필요</dt><dd id="loginCount"></dd></div>
+          <div><dt>신규 할당</dt><dd id="newCount"></dd></div>
+          <div><dt>할당 가능</dt><dd id="freeCount"></dd></div>
+        </dl>
+        <button type="button" class="btn" id="selectHeld" aria-controls="users" hidden>유지 계정만 선택</button>
+        <label id="afterLogin4" hidden>4번 시험 종료 후
+          <select id="keepConnected">
+            <option value="keep">연결 유지 · 5번 또는 6번에서 재사용</option>
+            <option value="release">연결 해제 · VDI 할당 유지</option>
+          </select>
+        </label>
+        <p id="holdNote" hidden></p>
+        <p id="block" role="alert"></p>
+        <p id="allocationNote"></p>
+        <div class="criteria"><strong>시험 기준</strong><p id="desc"></p></div>
+        <p id="mediaLink" hidden><a id="mediaSource" href="https://chzzk.naver.com/video/16662781" target="_blank" rel="noopener noreferrer">치지직 영상 16662781</a></p>
+        <div id="calibration" hidden>
+          <h3>6번 치지직 재생과 약관 화면 보정</h3>
+          <p>1대 사전 점검 시 보정 확인란은 비워 두세요.</p>
+          <div id="coords"></div>
+          <label class="agree"><input type="checkbox" id="calibrated">실제 VDI에서 치지직 재생과 약관 위치를 확인했습니다.</label>
+        </div>
+      </section>
+    </div>
+    <div class="dialogBottom">
+      <label class="agree"><input type="checkbox" id="consent" required> <span id="agree"></span></label>
+      <button type="button" id="reviewJump" aria-controls="reviewTitle accountTitle">실행 정보 ↓</button>
+      <button class="btn" type="button" id="cancel">취소</button>
+      <button class="btn primary" type="submit" id="run">실행 확인</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

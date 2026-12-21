@@ -1,0 +1,15 @@
+{
+  "region": "ap-seoul-1",
+  "tenant": "example",
+  "domain": "LabDomain",
+  "group": "UserGroup",
+  "compartment": "lab",
+  "pool": "lab-desktops",
+  "prefix": "demo_",
+  "poolId": "ocid1.desktoppool.oc1.ap-seoul-1.example",
+  "compartmentId": "ocid1.compartment.oc1..example",
+  "domainId": "ocid1.domain.oc1..example",
+  "groupId": "00000000000000000000000000000000",
+  "host": "idcs-00000000000000000000000000000000.identity.oraclecloud.com",
+  "pdfSha256": ""
+}

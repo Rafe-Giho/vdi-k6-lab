@@ -1,0 +1,11 @@
+services:
+  runner:
+    environment: {AIRGAP: "1"}
+  browser:
+    image: vdi-k6-offline/browser:2.4.0
+  proxy:
+    image: vdi-k6-offline/proxy:1.0.0
+  grafana:
+    image: vdi-k6-offline/grafana:1.0.0
+  prometheus:
+    image: vdi-k6-offline/prometheus:1.0.0

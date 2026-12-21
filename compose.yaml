@@ -1,0 +1,98 @@
+name: vdi-k6-lab
+x-core: &core
+  image: shinkiho/vdi-k6-lab:1.0.0
+  networks: [private]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+services:
+  init:
+    <<: *core
+    command: init
+    restart: "no"
+    volumes: [auth:/auth, tls:/cert, boards:/boards, ./input/ui:/branding:ro]
+  portal:
+    <<: *core
+    command: portal
+    depends_on:
+      init: {condition: service_completed_successfully}
+    volumes: [auth:/auth:ro, history:/var/lib/lab-bmt, ./input/ui:/branding:ro]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:18781/api/status',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+  runner:
+    <<: *core
+    command: runner
+    init: true
+    depends_on:
+      portal: {condition: service_healthy}
+    volumes:
+      - auth:/auth:ro
+      - ./input/ui:/branding:ro
+      - raw:/work/k6/시험결과
+      - reports:/work/k6/분석결과
+  prometheus:
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    networks: [private]
+    restart: unless-stopped
+    volumes:
+      - ./app/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=14d"]
+  grafana:
+    image: grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    networks: [private]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+    volumes:
+      - boards:/etc/bmt:ro
+      - ./app/boards.yaml:/etc/grafana/provisioning/dashboards/lab.yaml:ro
+      - ./app/source.yaml:/etc/grafana/provisioning/datasources/lab.yaml:ro
+      - grafana-data:/var/lib/grafana
+    environment:
+      GF_SERVER_ROOT_URL: https://localhost:8787/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/bmt/home.json
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+  proxy:
+    image: nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    networks: [private,entry]
+    depends_on:
+      portal: {condition: service_healthy}
+      grafana: {condition: service_started}
+    ports: ["127.0.0.1:8787:8787"]
+    restart: unless-stopped
+    volumes:
+      - tls:/cert:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  browser:
+    image: grafana/k6@sha256:3bf4f075f693201c0b884058fc3fb8a8b37ab574f4f3d54d1073feea69596a4e
+    profiles: [tools]
+    command: version
+    network_mode: none
+  resize:
+    image: shinkiho/vdi-k6-browser:1.0.0
+    profiles: [tools]
+    command: version
+    network_mode: none
+networks:
+  private: {internal: true}
+  entry: {}
+volumes:
+  auth: {}
+  tls: {}
+  boards: {}
+  metrics: {}
+  grafana-data: {}
+  history: {}
+  raw: {}
+  reports: {}

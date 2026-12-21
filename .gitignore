@@ -1,0 +1,11 @@
+/.env*
+/private/
+/input/
+/state/
+*.pem
+*.key
+*.tar*
+__pycache__/
+*.pyc
+/시험결과/
+/분석결과/

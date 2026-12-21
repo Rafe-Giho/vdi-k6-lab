@@ -1,0 +1,5 @@
+FROM grafana/k6@sha256:3bf4f075f693201c0b884058fc3fb8a8b37ab574f4f3d54d1073feea69596a4e
+USER root
+RUN apk add --no-cache xvfb openbox xdotool coreutils
+USER 12345
+ENV DISPLAY=:77 K6_BROWSER_HEADLESS=false

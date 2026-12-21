@@ -1,0 +1,40 @@
+{
+  "videoId": "https://chzzk.naver.com/video/16662781",
+  "calibrated": true,
+  "width": 1440,
+  "height": 900,
+  "play": [
+    370,
+    355
+  ],
+  "park": [
+    724,
+    767
+  ],
+  "shortcut": [
+    830,
+    251
+  ],
+  "pageField": [
+    1081,
+    101
+  ],
+  "video": [
+    90,
+    286,
+    631,
+    315
+  ],
+  "stats": [
+    170,
+    46,
+    850,
+    27
+  ],
+  "paper": [
+    833,
+    124,
+    511,
+    714
+  ]
+}
