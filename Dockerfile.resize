@@ -1,5 +1,9 @@
-FROM grafana/k6@sha256:3bf4f075f693201c0b884058fc3fb8a8b37ab574f4f3d54d1073feea69596a4e
+FROM grafana/k6:2.4.0-with-browser
 USER root
 RUN apk add --no-cache xvfb openbox xdotool coreutils
 USER 12345
 ENV DISPLAY=:77 K6_BROWSER_HEADLESS=false
+LABEL org.opencontainers.image.title="VDI k6 Browser · X11" \
+      org.opencontainers.image.version="2.4.0-x11.1" \
+      org.opencontainers.image.source="https://github.com/Rafe-Giho/vdi-k6-lab" \
+      org.opencontainers.image.description="k6 2.4.0 with Chromium, Xvfb, Openbox and xdotool"

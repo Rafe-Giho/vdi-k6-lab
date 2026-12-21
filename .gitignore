@@ -5,7 +5,15 @@
 *.pem
 *.key
 *.tar*
+*.zip
+*.tgz
+*.pdf
+*.crt
+*.p12
+*.cred
+*.log
+*.ndjson
 __pycache__/
 *.pyc
-/시험결과/
-/분석결과/
+시험결과/
+분석결과/

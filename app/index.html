@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
 </head>
-<body>
+<body data-live="__LIVE_MODE__">
 <header>
   <div class="wrap mast">
     <a class="brand" href="#home">
@@ -112,7 +112,7 @@
     <div class="screen">
       <div class="terminal">
         <div class="termTop"><strong id="terminalTitle">k6 Browser</strong><span id="termState">연결 대기</span></div>
-        <div class="traceHead"><span>시각 / 경과 시간</span><span>단계별 누적 인원</span></div>
+        <div class="traceHead" id="traceHead"><span>시각 / 경과 시간</span><span>단계별 누적 인원</span></div>
         <div id="termBody" tabindex="0" aria-label="시험 진행 기록"><div id="output"></div></div>
       </div>
       <aside>
@@ -274,7 +274,7 @@
     <div class="scroll"><table class="inventory"><thead><tr><th>VDI ID (해시)</th><th>계정</th><th>OCI 상태</th><th>구분</th><th>클라이언트</th><th>마지막 연결</th><th>마지막 해제</th><th>생성 시각</th></tr></thead><tbody id="desktops"></tbody></table></div>
   </section>
 </main>
-<footer class="wrap"><span>__TITLE__ 내부 시험</span><span>리전 (__REGION__)</span><span>한국 표준시 (KST, UTC+9)</span></footer>
+<footer class="wrap"><span>__TITLE__ · v__VERSION__</span><span>리전 (__REGION__)</span><span>한국 표준시 (KST, UTC+9)</span></footer>
 
 <dialog id="powerDialog" aria-labelledby="powerTitle">
   <form id="powerForm">
@@ -336,7 +336,7 @@
           <label for="extra">추가 접속 1명</label>
           <select id="extra"></select>
         </div>
-        <div class="line pickerTitle"><h3 id="accountTitle">실습 계정</h3><span id="directorySummary"></span></div>
+        <div class="line pickerTitle"><h3 id="accountTitle">시험 계정</h3><span id="directorySummary"></span></div>
         <div class="pickerTools">
           <label class="accountSearch">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>

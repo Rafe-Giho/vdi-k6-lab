@@ -1,11 +1,10 @@
+# A restored archive uses the same version tags as the registry.
 services:
-  runner:
-    environment: {AIRGAP: "1"}
-  browser:
-    image: vdi-k6-offline/browser:2.4.0
-  proxy:
-    image: vdi-k6-offline/proxy:1.0.0
-  grafana:
-    image: vdi-k6-offline/grafana:1.0.0
-  prometheus:
-    image: vdi-k6-offline/prometheus:1.0.0
+  init: {pull_policy: never}
+  portal: {pull_policy: never}
+  runner: {pull_policy: never}
+  browser: {pull_policy: never}
+  resize: {pull_policy: never}
+  proxy: {pull_policy: never}
+  grafana: {pull_policy: never}
+  prometheus: {pull_policy: never}

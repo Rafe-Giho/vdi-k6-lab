@@ -91,6 +91,49 @@ const scenarios={...tests,
   9:['업무 유형별 다중 마스터 이미지 관리','그룹별 이미지 할당 및 접속'],
   10:['라이브 배포 기능','기존 세션 유지, 새 버전 적용 및 롤백']
 };
+const guides={
+  1:['기할당 계정 한 명을 선택합니다. 신규 할당을 포함하면 첫 회에 준비 시간도 반영됩니다.',
+     '같은 계정으로 다섯 번 접속해 각 회차의 로그인 시간을 기록합니다.',
+     '가장 긴 시간과 짧은 시간을 제외하고 세 번의 평균을 확인합니다.'],
+  2:['창 크기 조절용 브라우저에서 계정 한 명으로 VDI에 접속합니다.',
+     '창을 최대화한 뒤 복원하며 실제 화면의 해상도 변화를 관찰합니다.',
+     '최대화와 복원 시간을 각각 확인하고 화면 깨짐과 깜박임을 검토합니다.'],
+  3:['관측할 구획과 데스크톱 풀을 선택합니다.',
+     '사용자가 외부 셀프 복구 포털에서 재기동을 요청합니다.',
+     'OCI 작업 요청, 가동 상태와 사용자 재연결 시각을 대조합니다.'],
+  4:['대상 계정의 할당과 연결 상태를 확인합니다. 동시 로그인 평가에는 기할당 계정을 사용합니다.',
+     '브라우저를 준비하고 로그인 요청을 동시에 전송합니다.',
+     '로그인 평균과 실패율을 확인합니다. 채점용으로 15초 안에 접속한 인원도 따로 확인합니다.'],
+  5:['기본 접속 계정과 추가로 접속할 미할당 계정 한 명을 구분합니다.',
+     '기본 연결 수를 확인한 뒤 추가 사용자로 로그인을 시도합니다.',
+     '추가 로그인 소요 시간과 신규 할당 상태를 확인합니다. VM 복제는 따로 확인합니다.'],
+  6:['VDI 한 대에서 영상과 PDF를 나란히 열고 화면 좌표를 보정합니다.',
+     '선택한 계정에서 영상을 재생하고 PDF 표지와 500쪽을 확인합니다.',
+     '재생 상태와 페이지 판독 결과를 확인하고 표본 계정의 증적을 검토합니다.'],
+  7:['대역폭은 별도로 측정해 기록을 준비합니다.',
+     '업무와 영상 구간을 나누고 각 회차의 평균과 피크를 확인합니다.',
+     '기존 기록의 분석 결과와 시험별 보고서를 확인합니다.'],
+  8:['시험 계정에 적용된 반출입 통제 정책을 확인합니다.',
+     '클립보드, 파일 전송, 화면 캡처 동작을 각각 시연합니다.',
+     '동작별 차단 결과를 별도로 기록합니다.'],
+  9:['업무 그룹과 대상 데스크톱 풀을 확인합니다.',
+     'OCI 콘솔에서 그룹별로 지정된 마스터 이미지를 대조합니다.',
+     '각 그룹의 사용자로 접속해 실제 환경을 확인합니다.'],
+  10:['기존 세션과 현재 이미지 버전을 확인합니다.',
+      '배포 중 기존 세션의 유지 여부와 새로운 세션의 버전을 점검합니다.',
+      '롤백 후 적용된 버전을 확인하고 시연 결과를 기록합니다.']
+};
+function scenarioGuide(i){
+  const guide=element('div','guide');
+  const mode=i===3?'재기동 관측':i===7?'기존 기록 분석':i>7?'수동 시연':'k6 Browser';
+  guide.append(element('strong','guideMode',mode),element('h3','','시험 절차'));
+  const steps=element('ol');
+  guides[i].forEach(step=>steps.append(element('li','',step)));
+  guide.append(steps,element('h3','','확인 항목'),element('p','guideGoal',scenarios[i][1]));
+  if(Object.hasOwn(tests,i))guide.append(element('p','muted','시험을 마치면 이곳에 측정 결과와 증적 링크가 표시됩니다.'));
+  return guide;
+}
+const isLive=document.body.dataset.live==='true';
 const portalUrl='https://published.desktops.__REGION__.oci.oraclecloud.com/';
 const poolUrl='https://cloud.oracle.com/compute/desktops/pools/__POOL_ID__?region=__REGION__';
 function externalLink(url,cls,label,text=''){
@@ -102,26 +145,25 @@ function externalLink(url,cls,label,text=''){
 let focusItem=0, focusKey='', requestedTrial=0, requestedLog=null, scopeName='__COMP__', poolName='__POOL__';
 for(const [i,[title,sub]] of Object.entries(scenarios)){
   const manual=i==='7'||i==='8',poolLink=i==='9'||i==='10';
-  const line=poolLink?externalLink(poolUrl,'scenario',i+'번 '+title+' OCI 풀 상세 열기'):element('div','scenario');
-  const select=element(manual||poolLink?'span':'button','scenarioSelect');
+  const line=poolLink&&isLive?externalLink(poolUrl,'scenario',i+'번 '+title+' OCI 풀 상세 열기'):element('div','scenario');
+  const select=element(poolLink&&isLive?'span':'button','scenarioSelect');
   select.append(element('span','number',i.padStart(2,'0')),element('strong','',title),element('span','condition',sub));
   line.append(select);$('cards').append(line);
+  if(select.tagName==='BUTTON'){
+    select.type='button';select.dataset.item=i;
+    select.onclick=()=>chooseRun(+i);
+  }
   if(manual){
     if(i==='7')$('itemFilter').add(new Option(i+'번 '+title,i));
-    const demo=element('button','card','수동 시연');
-    demo.type='button';
-    demo.disabled=true;
-    line.append(demo);
+    line.append(element('span','card',i==='7'?'기록 분석':'수동 시연'));
     continue;
   }
   if(poolLink){
-    line.append(element('span','card','OCI 풀 ↗'));
+    line.append(element('span','card',isLive?'OCI 풀 ↗':'OCI 연동'));
     continue;
   }
-  select.type='button';select.dataset.item=i;
-  select.onclick=()=>chooseRun(+i);
   if(i==='3'){
-    line.append(externalLink(portalUrl,'card','3번 포탈 열기','포탈 ↗'));
+    line.append(isLive?externalLink(portalUrl,'card','3번 포털 열기','포털 ↗'):element('span','card','OCI 관측'));
     continue;
   }
   const open=element('button','card','실행 설정');
@@ -744,12 +786,26 @@ function showConsole(replay=false){
  showDownloads(live||waiting?null:row,rows);
  if(row)$('traceReport').href=reportUrl(row);
  $('replay').disabled=!!live||!count||waiting||!!missing;
+ const empty=!count&&!waiting&&!missing&&!row;
+ $('traceHead').hidden=empty;
+ $('command').parentElement.hidden=empty;
+ $('termBody').classList.toggle('idle',empty);
  if(waiting||!count||missing){
   $('stageFlow').hidden=true;
   stopReplay();traceKey='';$('command').textContent='';$('termState').textContent='대기';
   $('terminalTitle').textContent='k6 Browser';$('measure').textContent='—';$('meaning').textContent='';
   $('output').dataset.sig='';
-  drawLines([['step','k6',waiting?'실행 준비 중':missing?'해당 회차 기록 없음':'기록 없음']]);return;
+  if(empty){
+    $('termState').textContent=data.online?'연결됨':'연결 대기';
+    $('measure').textContent='첫 시험 대기 중';
+    $('meaning').textContent='시험이 끝나면 측정값을 확인하고 회차별 기록을 다시 재생할 수 있습니다.';
+    drawLines([
+      ['stat','실행기',data.online?'포털 연결 확인':'연결 확인 중'],
+      ['step','시험 모드',data.offline?'오프라인 · OCI 연결 꺼짐':'실제 시험'],
+      ['step','실행 기록','아직 기록된 시험이 없습니다.']
+    ]);
+   }else drawLines([['step','k6',waiting?'실행 준비 중':missing?'해당 회차 기록 없음':'기록 없음']]);
+   return;
  }
  if(replayTimer&&!replay)return;
  const cycle=!live&&row.item===2&&row.resize&&proof.rounds.length===1;
@@ -855,17 +911,17 @@ function environmentView(){
   const {accounts,counts,oci}=data;
   const names=Object.keys(accounts||{});
   $('mapUsers').textContent=oci&&names.length?names.length+'명':'—';
-  $('mapPool').textContent=oci?.pool||'대상 풀 조회 중';
+  $('mapPool').textContent=oci?.pool||(data.offline?'실제 시험에서 풀 정보를 표시합니다.':'대상 풀 조회 중');
   const fresh=data.online&&data.fresh&&!data.collectError;
-  $('mapPoolState').textContent=!oci?'조회 중':fresh?oci.state||'상태 미확인':'갱신 지연';
+  $('mapPoolState').textContent=data.offline?'조회 꺼짐':!oci?'조회 중':fresh?oci.state||'상태 미확인':'갱신 지연';
   $('mapPoolState').className='signal '+(fresh&&oci?.state==='ACTIVE'?'ok':oci?'bad':'');
   $('mapLimit').textContent=oci?.capacity!=null?oci.capacity+'대':'—';
   const rows=visibleDesktops(oci);
   $('mapTotal').textContent=oci?rows.length+'대':'—';
-  $('mapConnected').textContent=counts?.connected!=null?counts.connected+'대':'—';
+  $('mapConnected').textContent=oci&&counts?.connected!=null?counts.connected+'대':'—';
   const grid=$('userDesktops');
   if(grid.hidden)return;
-  const key=JSON.stringify([accounts,rows.map(d=>[d.user,d.id,desktopKey(d)])]);
+  const key=JSON.stringify([data.offline,accounts,rows.map(d=>[d.user,d.id,desktopKey(d)])]);
   if(grid.dataset.key===key)return;
   grid.dataset.key=key;
   const byUser=new Map();
@@ -894,7 +950,7 @@ function environmentView(){
     }
   }
   const focus=grid.contains(document.activeElement)?document.activeElement.dataset.id:null;
-  grid.replaceChildren(names.length?cells:element('span','muted','계정 정보 조회 대기 중'));
+  grid.replaceChildren(names.length?cells:element('span','muted',data.offline?'오프라인 모드에서는 계정을 조회하지 않습니다.':'계정 정보 조회 대기 중'));
   if(focus)Array.from(grid.children).find(cell=>cell.dataset.id===focus)?.focus({preventScroll:true});
 }
 $('mapToggle').onclick=()=>{
@@ -916,7 +972,8 @@ function poolView(s,c,vm){
   const rows=visibleDesktops(s);
   const total=rows.length,assigned=rows.filter(r=>r.assigned).length;
   $('total').textContent=s?total:'—';
-  $('limit').textContent=s?' / '+s.capacity+'대':'';
+  const capacity=Number.isFinite(s?.capacity)?s.capacity:null;
+  $('limit').textContent=capacity!==null?' / '+s.capacity+'대':'';
   const bins=new Map(Array.from(desktopTypes.keys(),k=>[k,0]));
   for(const r of rows){
     const key=desktopKey(r);
@@ -927,13 +984,13 @@ function poolView(s,c,vm){
   if(filter.value&&!bins.has(filter.value))bins.set(filter.value,0);
   const entries=Array.from(bins);
   setOptions(filter,[['','전체 상태'],...entries.map(([k,n])=>[k,desktopType(k)[0]+' ('+n+')'])],filter.value);
-  const sig=JSON.stringify([entries,c.active,assigned,s?.standby,s?.capacity]);
+  const sig=JSON.stringify([!!s,data.offline,entries,c.active,assigned,s?.standby,capacity]);
   if($('capacity').dataset.sig!==sig){
     $('capacity').dataset.sig=sig;
     $('legend').replaceChildren();$('capacity').replaceChildren();
     const descriptions=[];
     if(s){
-      entries.push(['empty',Math.max(0,s.capacity-total)]);
+      if(capacity!==null)entries.push(['empty',Math.max(0,capacity-total)]);
       for(const [key,count] of entries){
         if(!count&&!['CREATING','CONNECTED','DISCONNECTED','free','empty'].includes(key))continue;
         const empty=key==='empty';
@@ -955,11 +1012,14 @@ function poolView(s,c,vm){
         }
       }
     }
-    $('capacity').style.setProperty('--units',Math.max(total,s?.capacity||1));
+    $('capacity').hidden=!s;
+    if(!s)$('legend').append(element('span','muted',data.offline?'OCI 연결 후 할당 현황과 남은 용량을 확인할 수 있습니다.':'풀 정보를 기다리고 있습니다.'));
+    $('capacity').style.setProperty('--units',Math.max(total,capacity||1));
     $('capacity').setAttribute('aria-label',descriptions.join(', ')||'조회 대기');
-    const ratio=s?.capacity?(100*total/s.capacity).toFixed(1)+'%':'—';
+    const ratio=capacity?(100*total/capacity).toFixed(1)+'%':'—';
     $('poolDetails').replaceChildren();
-    for(const [label,text] of [['풀 사용률',ratio],['활성',(c.active??'—')+'대'],['할당',(s?assigned:'—')+'대'],['대기 목표',(s?.standby??'—')+'대']]){
+    const units=v=>v==null?'—':v+'대';
+    for(const [label,text] of [['풀 사용률',ratio],['활성',units(s?c.active:null)],['할당',units(s?assigned:null)],['대기 목표',units(s?.standby)]]){
       const stat=element('span','',label+' ');stat.append(element('b','',text));$('poolDetails').append(stat);
     }
   }
@@ -1156,7 +1216,7 @@ function insight(){
     $('focusBody').replaceChildren(element('p','emptyRun','해당 시험 번호의 기록이 없습니다.'));
     return;
   }
-  const key=JSON.stringify([i,r,requestedTrial,data.online,i===6&&data.media,i===3?data.oci?.monitor:null,i===3&&data.fresh,i===3&&data.collectError,scopeName,poolName]);
+  const key=JSON.stringify([i,r,requestedTrial,data.offline,data.online,i===6&&data.media,i===3?data.oci?.monitor:null,i===3&&data.fresh,i===3&&data.collectError,scopeName,poolName]);
   const box=$('focusBody');
   for(const b of document.querySelectorAll('button.scenarioSelect')){
     const id=+b.dataset.item,last=all.find(x=>x.item===id);
@@ -1174,10 +1234,10 @@ function insight(){
   }
   if(box.dataset.key===key)return;
   box.dataset.key=key;
-  if(i===3){monitorView(box);return}
+  if(i===3&&!data.offline){monitorView(box);return}
   box.replaceChildren();
   if(!r){
-    box.append(element('div','emptyRun','실행 기록 없음'));
+    box.append(scenarioGuide(i));
     if(!Object.hasOwn(tests,i))return;
     const open=element('button','btn primary',i+'번 실행 설정');open.onclick=()=>openTest(i);
     const tools=element('div','tools');tools.append(open);
@@ -1245,7 +1305,7 @@ function monitorView(box,prefix=''){
   setOptions($(prefix+'scopeSelect'),comps.map(v=>[v,v]),scopeName);
   setOptions($(prefix+'poolSelect'),group.map(v=>[v.pool,v.pool]),poolName);
   const state=$(prefix+'recoveryInfo');state.replaceChildren();
-  if(!p){state.append(element('p','muted','구획과 풀 조회 중'));return}
+  if(!p){state.append(element('p','muted',data.offline?'실제 시험 모드에서 OCI 작업 요청과 재연결 상태를 확인할 수 있습니다.':'구획과 풀 조회 중'));return}
   const phase=!data.online||!data.fresh||data.collectError||data.now-p.at>=90?9:p.phase;
   const top=element('div','keyNumber');
   top.append(element('strong','',restartStates[phase]),element('span','muted',stamp(p.at*1000).slice(-8)+' KST'));
@@ -1274,12 +1334,13 @@ function cardResult(r){
     const completed=completedLogins(r);
     const assessed=completed!=null;
     const rate=loginFailureRate(r);
+    const within=Number.isInteger(r.within15)?' · 15초 이내 '+r.within15+'/'+n+'명':'';
     if(r.vdiConnected!=null){
       const all=r.edgeConfirmed===n;
       return result([metric(all?'평균 로그인 시간':'확인된 '+r.edgeConfirmed+'명 평균',fmtSeconds(seconds??r.sampleSeconds),
           all?'목표 15초 이내':'전체 평균 미산출',all&&finite(seconds)?seconds<=15:null),
         metric('VDI 미접속률',rate,'목표 0%',completed===n)],
-        'VDI 접속 '+completed+'/'+n+'명 · 시간 측정 '+r.edgeConfirmed+'명'+(all?'':' · 평가 보류'),!all||seconds>15);
+        'VDI 접속 '+completed+'/'+n+'명 · 시간 측정 '+r.edgeConfirmed+'명'+within+(all?'':' · 평가 보류'),!all||seconds>15);
     }
     const metrics=[metric('평균 로그인 시간',fmtSeconds(assessed?seconds:null),'목표 15초 이내',assessed&&finite(seconds)?seconds<=15:null),
       metric('최종 로그인 실패율',rate,'목표 0%',assessed?completed===n:null)];
@@ -1288,7 +1349,7 @@ function cardResult(r){
       if(submitted===0)return result(metrics,'로그인 제출 0 / '+n+'명');
       return pending(metrics);
     }
-    return result(metrics,'최종 성공 '+completed+' / '+n+'명',completed<n||seconds>15);
+    return result(metrics,'최종 성공 '+completed+' / '+n+'명'+within,completed<n||seconds>15);
   }
   if(item===1){
     const times=loginTimes(r),valid=times.filter(v=>finite(v)&&v>0);
@@ -1340,7 +1401,7 @@ function resultMetrics(metrics){
 }
 function runGrid(id,list,alias=0){
   const el=$(id);
-  const key=JSON.stringify([data.online,alias,list]);
+  const key=JSON.stringify([data.online,!!data.results?.length,alias,list]);
   if(el.dataset.sig===key)return;
   el.dataset.sig=key;el.replaceChildren();
   for(const r of list){
@@ -1370,7 +1431,11 @@ function runGrid(id,list,alias=0){
     }
     el.append(tile);
   }
-  if(!list.length)el.append(element('p','muted','조건에 맞는 실행 기록이 없습니다.'));
+  if(!list.length){
+    const message=data.results?.length?'조건에 맞는 실행 기록이 없습니다.':
+      id==='history'?'아직 시험 결과가 없습니다. 시험이 끝나면 번호별 보고서와 CSV를 내려받을 수 있습니다.':'아직 실행한 시험이 없습니다.';
+    el.append(element('p','muted',message));
+  }
 }
 const pageSize=6;
 let resultPage=1;
@@ -1432,7 +1497,7 @@ function matchesVDI(r,query,filter){
 function desktops(){
   const query=$('query').value.toLowerCase().trim(),filter=$('stateFilter').value;
   const rows=visibleDesktops(data.oci);
-  const sig=JSON.stringify([query,filter,rows]);
+  const sig=JSON.stringify([data.offline,query,filter,rows]);
   if(sig===inventoryKey){standbyView();return}
   inventoryKey=sig;$('desktops').replaceChildren();
   let count=0;
@@ -1456,8 +1521,8 @@ function desktops(){
       status,d.client,stamp(d.connected),stamp(d.disconnected),stamp(d.created)]);
     count++;
   }
-  $('count').textContent=count+'대';
-  if(!count)row('desktops',['조건에 맞는 VDI가 없습니다.']);
+  $('count').textContent=data.offline?'':count+'대';
+  if(!count)row('desktops',[data.offline?'실제 시험 모드에서 VDI별 계정과 연결 시각을 확인할 수 있습니다.':'조건에 맞는 VDI가 없습니다.']);
   standbyView();
 }
 const runDenied='시험 실행 거부 (403). 포탈 주소와 로그인을 확인하세요.';
@@ -1576,6 +1641,7 @@ function deleteLabel(r){
   return [account,desktopType(desktopKey(r))[0]].filter(Boolean).join(' / ');
 }
 function standbyBlock(){
+  if(data.offline)return '오프라인 모드에서는 VDI를 관리할 수 없습니다.';
   if(!data.online||!data.fresh||data.collectError||data.oci?.state!=='ACTIVE'||data.now-data.oci.at>=45)return 'OCI 상태 확인 중';
   if(data.manageStandby!==true)return '홈페이지 로그인이 필요합니다.';
   if(removing||releasing||powering||data.busy||data.live||['대기','실행 중'].includes(data.job?.state))return '작업 진행 중';
@@ -1935,12 +2001,14 @@ function heldView(){
 function render(){
   sampleView();heldView();
   const {oci:s,counts:c={},vm={},job,live}=data;
-  const info=data.offline?'오프라인 모드 · OCI 조회 및 시험 실행이 꺼져 있습니다.':!data.online?'k6 VM 실행기 연결이 끊겼습니다.':!data.fresh?'OCI 최신 상태를 기다리고 있습니다.':data.collectError?'OCI 갱신이 지연되고 있습니다.':'';
+  const preview=data.offline&&data.online;
+  const info=!data.online?'k6 실행기 연결을 확인하세요.':preview?'오프라인 모드 · 화면과 실행 설정을 둘러볼 수 있습니다. OCI 조회와 시험 실행은 꺼져 있습니다.':!data.fresh?'OCI 최신 상태를 기다리고 있습니다.':data.collectError?'OCI 갱신이 지연되고 있습니다.':'';
   $('warning').hidden=!info;
-  $('warning').textContent=info+(data.offline?'':' 마지막 수신값을 표시합니다.');
-  $('sync').textContent=s?'OCI 조회  '+stamp(s.at*1000).replace(/^(\d+)-(\d+) /,'$1월 $2일 ')+' KST':'OCI 조회 대기 중';
-  $('state').textContent=s?.state||'조회 대기';
-  $('state').className='signal '+(!info&&s?.state==='ACTIVE'?'ok':'bad');
+  $('warning').classList.toggle('preview',!!preview);
+  $('warning').textContent=info+(info&&s?' 마지막 수신값을 표시합니다.':'');
+  $('sync').textContent=data.offline?'v__VERSION__ · 로컬 포털':s?.at?'OCI 조회  '+stamp(s.at*1000).replace(/^(\d+)-(\d+) /,'$1월 $2일 ')+' KST':'OCI 조회 대기 중';
+  $('state').textContent=data.offline?'조회 꺼짐':s?.state||'조회 대기';
+  $('state').className='signal '+(data.offline?'':!info&&s?.state==='ACTIVE'?'ok':'bad');
   poolView(s,c,vm);
   environmentView();
   const standby=job?.kind==='standby';
@@ -1974,9 +2042,10 @@ function filterUsers(){
  if(selected===5||selected===6)counts['재사용']=0;
  let shown=0;
  for(const {id,box,label,state} of entries){
-   const number=Number(id.slice(9));
+   const suffix=id.slice('__PREFIX__'.length);
+   const number=Number(suffix);
    const matches=range?number>=Number(range[1])&&number<=Number(range[2]):
-     /^\d+$/.test(q)?number===Number(q)||id.slice(9).startsWith(q):id.includes(q);
+     /^\d+$/.test(q)?number===Number(q)||suffix.startsWith(q):id.toLowerCase().includes(q);
    const category=state==='연결 중'?state:box.disabled?'선택 불가':'선택 가능';
    counts[category]++;
    if(state==='재사용')counts['재사용']++;
@@ -1988,6 +2057,7 @@ function filterUsers(){
  setOptions($('userFilter'),[['','전체 상태'],...Object.entries(counts).map(([k,n])=>[k,k+' '+n+'명'])],filter);
  const filtered=!!(q||filter);
  $('directorySummary').textContent=(filtered?'검색 '+shown+'명 / ':'')+'전체 '+entries.length+'명';
+ $('noUsers').textContent=data.offline?'실제 시험 모드에서 설정한 계정이 표시됩니다.':'조건에 맞는 계정이 없습니다.';
  $('noUsers').hidden=shown!==0;
  $('users').hidden=shown===0;
  $('pickUsers').hidden=maxUsers(selected)===1||!filtered||filter==='선택됨';
@@ -2161,7 +2231,8 @@ function validate(){
  if(i===6&&!preflight&&n>0&&n<100)notes.push('약관 확인 대상 무작위 '+Math.min(n,3)+'명');
  if(i===1&&initial.length)notes.push('최초 할당 1회, 재접속 4회. 첫 회는 같은 VDI가 준비될 때까지 기다리며 대기 중지 시 남은 회차도 취소됩니다.');
  $('allocationNote').textContent=notes.join(' ');
- const reason=!data.online||!data.fresh||data.collectError||data.oci?.state!=='ACTIVE'?'실행기와 OCI 연결을 확인하세요.':
+ const reason=data.offline?'오프라인 모드에서는 실행 설정만 확인할 수 있습니다.':
+ !data.online||!data.fresh||data.collectError||data.oci?.state!=='ACTIVE'?'실행기와 OCI 연결을 확인하세요.':
  releasing||data.busy||['대기','실행 중'].includes(data.job?.state)?'기존 작업이 끝나면 실행할 수 있습니다.':
  !entries.length?'계정 목록 조회 중':
  n>maxUsers(i)?'이 항목은 최대 '+maxUsers(i)+'명까지 선택할 수 있습니다.':
@@ -2204,6 +2275,7 @@ async function refresh(){
    const r=await fetch('/api/status',{signal:AbortSignal.timeout(7000)});
    const snapshot=await readApi(r,'조회');
    sampleReceivedAt=performance.now();
+   if(snapshot.offline||!Array.isArray(snapshot.oci?.rows))snapshot.oci=null;
    displayPower(snapshot);
    data={...snapshot,results:groupedRows(snapshot)};render();
  }

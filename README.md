@@ -1,88 +1,106 @@
 # VDI k6 Lab
 
-OCI Secure Desktops의 Windows VDI를 k6 Browser로 시험합니다. 한 대의 Linux VM에서 한국어 포털, 실행기, Prometheus, Grafana와 HTTPS 프록시를 Docker Compose로 구동합니다. 시험마다 브라우저 컨테이너를 만들며, 4·5·6번은 이미 열어 둔 세션도 사용할 수 있습니다.
+**v1.0.1** · Linux amd64 · [Docker Hub](https://hub.docker.com/r/shinkiho/vdi-k6-lab/tags) · [변경 내역](CHANGELOG.md) · [MIT](LICENSE)
 
-## 1. 포털부터 열기
+OCI Secure Desktops의 Windows VDI를 시험하고 로그인 시간, 해상도 변화, 동시 접속 수와 영상·PDF 작업 결과를 한곳에서 확인합니다. Linux VM 한 대에서 한국어 포털, k6 실행기와 모니터링 도구를 함께 구동합니다.
 
-Linux amd64 환경에 Docker Engine과 Compose v2 이상, Bash, Python 3, curl을 준비합니다. 로컬 확인은 WSL과 Docker Desktop에서도 가능합니다. 기본 모드는 OCI 요청이나 부하를 발생시키지 않습니다.
+[화면 보기](#화면-보기) · [아키텍처](#아키텍처) · [이미지 버전](#이미지-버전) · [시험 항목](#시험-항목) · [설정과 운영](docs/operations.md) · [검증 범위](docs/verification.md)
+
+## 빠른 시작
+
+Docker Engine, Docker Compose v2 이상, Bash와 Python 3가 필요합니다. Windows에서는 Docker Desktop과 WSL 2의 Bash를 사용하세요. **기본 모드는 OCI에 접속하지 않습니다.** 시험 계정을 입력하지 않아도 화면과 브라우저를 점검할 수 있습니다.
 
 ```bash
-git clone https://github.com/Rafe-Giho/vdi-k6-lab.git
+git clone --branch v1.0.1 https://github.com/Rafe-Giho/vdi-k6-lab.git
 cd vdi-k6-lab
 bash lab.sh init
 bash lab.sh pull
 bash lab.sh start
 bash lab.sh password
-bash lab.sh test
 ```
 
-[https://localhost:8787](https://localhost:8787)에 사용자 **operator**와 출력된 암호로 접속합니다. 자체 서명 인증서가 생성됩니다. 처음 접속할 때는 `docker compose exec -T proxy cat /cert/server.crt | openssl x509 -noout -fingerprint -sha256` 결과를 확인합니다. 원격 VM에서는 PC에서 `ssh -N -L 8787:127.0.0.1:8787 ubuntu@VM주소`로 터널을 열고 같은 주소를 사용합니다. 포털의 Origin 검사가 있어 호스트 이름과 포트를 유지합니다. 동시에 두 환경을 쓸 때는 VM을 분리합니다.
+1. [포털 열기](https://localhost:8787)에서 자체 서명 인증서의 [지문을 확인](docs/operations.md#접속과-포트)합니다. 아이디는 **operator**이고 비밀번호는 마지막 명령이 출력합니다.
+2. **시험 현황**에서 항목을 누르면 절차와 확인 항목이 나옵니다. **실행 설정**을 열어도 오프라인에서는 시험을 시작할 수 없습니다.
+3. `bash lab.sh test`로 포털, 대시보드와 두 종류의 브라우저를 확인합니다. `bash lab.sh test --resize`는 창을 최대화하고 복원하는 시험을 각각 5회 추가합니다.
+4. `bash lab.sh stop`으로 내립니다. 암호와 시험 결과가 든 볼륨은 유지됩니다.
 
-[전체 현황](https://localhost:8787/grafana/d/lab-k6/) · [사용자 경험](https://localhost:8787/grafana/d/lab-ux/) · [시험별 상세](https://localhost:8787/grafana/d/lab-run/)
+다른 포트를 쓸 때는 저장소의 `.env`에 `LAB_PORT=8788`을 설정하고 다시 시작하세요. 실제 시험에 필요한 대상, 계정, 비밀번호와 PDF는 [운영 가이드](docs/operations.md)에 따라 **로컬 `input/`에서만** 지정합니다.
 
-## 2. 다음 시험의 환경과 비밀번호 설정
+## 화면 보기
 
-`bash lab.sh init`은 없는 파일만 만듭니다. 아래 파일은 PC나 VM의 **input/** 안에서 수정합니다. 이 디렉터리는 Git과 Docker 빌드에서 제외됩니다. 암호가 평문으로 저장되므로 파일 접근을 운영자에게만 허용하고 다른 사람에게 전달하지 마세요.
+이미지를 누르면 원본 크기로 볼 수 있습니다. 모두 오프라인으로 구동한 실제 화면입니다. 측정 대기 표시는 시험 기록이 없는 초기 상태입니다.
 
-| 파일 | 설정 방법 |
-|---|---|
-| `input/ui/operator.txt` | 포털 암호 한 줄. 출력 가능한 ASCII 12~64자. 비워 두면 최초에 자동 생성하고 이후에는 이전 값을 유지합니다. 변경 후 서비스를 다시 시작합니다. |
-| `input/ui/branding.json` | title에 화면 제목을 입력합니다. logo를 custom으로 바꾸고 같은 폴더에 logo.jpg를 넣으면 로고가 바뀝니다. none은 로고를 숨깁니다. |
-| `input/scope.json` | region, tenant, domain, compartment, group, pool 이름과 각 ID, IAM 도메인 host, 계정 prefix를 입력합니다. host는 https:// 없이 입력합니다. poolId 리전과 region이 같아야 합니다. |
-| `input/accounts.json` | users의 id와 pw를 입력합니다. `python3 accounts.py`로 공통 암호 또는 계정별 암호를 화면에 보이지 않게 입력할 수 있습니다. prefix 뒤에 01~110이 붙습니다. 계정이 일부만 있으면 JSON에 해당 계정만 남깁니다. |
-| `input/reference.pdf` | 6번 시험용 500쪽 이상 PDF. `sha256sum input/reference.pdf`의 해시만 scope.json의 pdfSha256에 입력합니다. 생략 시 파일을 두지 않고 해시는 빈 문자열로 둡니다. |
+**시험 현황** · 항목별 절차, 실행 설정, 데스크톱 풀과 최근 기록을 한 화면에서 봅니다.
 
-설정 변경은 시험을 종료하고 유지 세션을 해제한 뒤 적용하세요. `bash lab.sh start`는 오프라인 모드로, `bash lab.sh live`는 실제 시험 모드로 컨테이너를 다시 만듭니다. 다시 빌드할 필요는 없습니다. 내부 통신 토큰과 TLS 개인키는 초기화 컨테이너가 생성해 볼륨에 저장합니다. SSH 개인키는 사용자의 SSH 클라이언트에서만 사용합니다.
+[![시험 현황과 1번 로그인 시간 절차](docs/screenshots/home.png)](docs/screenshots/home.png)
 
-## 3. 실제 OCI 시험
+| k6 실행 콘솔 | 시험 결과 및 증적 |
+| --- | --- |
+| [![실행기 연결과 진행 기록](docs/screenshots/console.png)](docs/screenshots/console.png) | [![시험 번호 검색과 보고서 목록](docs/screenshots/results.png)](docs/screenshots/results.png) |
+| **VDI 목록** | **BMT 환경 구성도** |
+| [![데스크톱 상태와 관리 메뉴](docs/screenshots/inventory.png)](docs/screenshots/inventory.png) | [![시험 VM과 OCI의 연결 구조](docs/screenshots/environment.png)](docs/screenshots/environment.png) |
 
-- 전용 OCI Linux VM에서 NTP 동기화와 Docker의 iptables 백엔드를 확인합니다. 실행기만 Docker 소켓을 사용하며 이 권한은 호스트 관리 권한과 같습니다. 신뢰할 수 있는 VM에서만 사용하세요.
-- 인증은 OCI 인스턴스 주체를 사용합니다. 동적 그룹과 IAM 정책으로 시험 대상 구획의 풀, 데스크톱, 인스턴스, 작업 요청, 모니터링 지표와 IAM 도메인 및 그룹 구성원을 조회할 수 있도록 준비합니다. 대상 계정에는 전용 데스크톱 풀 접속 권한이 필요합니다. 기존 자동화는 추가 MFA 입력이 없는 로그인과 한국어 Windows·Edge 화면을 전제로 합니다.
-- 로그인만으로 새 VDI가 할당될 수 있습니다. 처음에는 기할당 사용자 한 명으로 점검합니다. 전원 조작과 삭제는 기본 차단됩니다. 필요한 경우에만 별도 IAM 권한과 `compose.live.yaml`의 ALLOW_POWER 또는 ALLOW_DELETE를 검토합니다. 삭제 허용 시 4번의 상태 복구 경로에서도 할당 제거가 가능하므로 주의하세요.
-- 브라우저에서 VM 메타데이터에 접근하지 못하도록 전용 브리지에 다음 규칙을 적용합니다. 이 규칙은 호스트 재부팅 후에도 유지해야 합니다. 실행 전 스크립트가 규칙을 검사합니다.
+| [Grafana 전체 현황](https://localhost:8787/grafana/d/lab-k6/) | [사용자 경험](https://localhost:8787/grafana/d/lab-ux/) | [시험별 상세](https://localhost:8787/grafana/d/lab-run/) |
+| --- | --- | --- |
+| [![시나리오별 요약](docs/screenshots/lab-k6.png)](docs/screenshots/lab-k6.png) | [![창 크기와 사용자 복구](docs/screenshots/lab-ux.png)](docs/screenshots/lab-ux.png) | [![번호별 시험 상세](docs/screenshots/lab-run.png)](docs/screenshots/lab-run.png) |
 
-```bash
-chmod -R go-rwx input
-sudo iptables -w -C DOCKER-USER -i br-k6load -d 169.254.169.254 -j REJECT || \
-  sudo iptables -w -I DOCKER-USER 1 -i br-k6load -d 169.254.169.254 -j REJECT
-bash lab.sh live
-docker compose logs --tail 30 runner
+## 아키텍처
+
+```mermaid
+flowchart TB
+    Operator["운영자 브라우저"] -->|"HTTPS · localhost"| N
+    subgraph VM["Linux VM 한 대 · Docker Compose"]
+        N["Nginx · 인증과 TLS"] -->|"/"| P["시험 포털"]
+        N -->|"/grafana/"| G["Grafana"]
+        G -->|"지표 조회"| M["Prometheus"]
+        M -->|"5초마다 /metrics"| P
+        R["실행기"] -->|"상태 보고 · 작업 조회"| P
+        R -->|"기록 저장"| D[("원본과 분석 결과")]
+        I["초기화"] -->|"인증서와 인증 정보"| N
+        I -->|"대시보드 3종"| G
+        R -.->|"실제 시험 때 생성"| K["k6 Browser · Chromium"]
+        R -.->|"창 크기 시험"| X["k6 Browser · X11"]
+    end
+    R -.->|"인스턴스 주체"| O["OCI API"]
+    K -.-> V["Secure Desktops · Windows VDI"]
+    X -.-> V
 ```
 
-화면에서 대상 풀과 할당 상태를 확인하고 계정을 선택한 뒤 직접 시작합니다. 기본값은 자동 연속 실행하지 않습니다. 이 도구의 수치와 점수는 내장된 시험 시나리오 기준입니다. 다른 시험에서는 화면 배치와 판정 기준을 먼저 검토하세요.
+- 운영자에게 공개되는 주소는 VM 내부의 `127.0.0.1`뿐입니다. 원격에서는 [SSH 터널](docs/operations.md#접속과-포트)을 사용합니다.
+- 포털은 명령을 보관하고 실행기가 내부망에서 가져갑니다. `/agent`와 `/metrics`는 외부 프록시에서 차단합니다.
+- 점선은 실제 시험 경로입니다. `live`에서 실행기만 Docker 소켓을 사용합니다. 브라우저는 시험 중에 생성되고 세션을 유지하는 경우 해제 시점까지 남습니다.
 
-| 항목 | 동작과 확인 사항 |
-|---|---|
-| 1 | 로그인 5회와 극값 제외 평균. 첫 할당 시 대기 시간도 포함합니다. |
-| 2 | Xvfb, Openbox, xdotool로 최대화와 복원을 반복하고 해상도 변화를 판독합니다. |
-| 3 | OCI 재가동 관측. 외부 셀프 복구 포털의 버튼 조작은 자동화하지 않습니다. |
-| 4 | 동시 로그인, 실패 및 복구 집계, 작업 표시줄 확인. 선택에 따라 연결을 유지합니다. |
-| 5 | 기본 연결을 확인한 뒤 추가 사용자를 투입합니다. 신규 할당과 실제 VM 복제는 구분합니다. |
-| 6 | 치지직 지정 영상과 PDF 표지·500쪽을 대조합니다. 1440×900, Edge 100% 분할 배치와 바로가기 위치는 k6/media.local.json, k6/media.js, shared/common.py와 맞아야 합니다. |
-| 7 | 기존 대역폭 결과 분석용 코드만 포함합니다. 새 부하 실행 메뉴는 없습니다. |
+## 이미지 버전
 
-100명 시험은 Chromium을 다수 실행합니다. VM의 메모리, CPU와 디스크를 확인하며 인원을 점진적으로 늘리세요. 일시 컨테이너의 공유 메모리 상한은 사용자당 192 MiB, 최소 512 MiB입니다.
+`bash lab.sh images`는 현재 구성의 이미지 이름과 버전을 표시합니다. [해시 확인 방법](docs/images.md)으로 배포 파일의 일치 여부도 확인할 수 있습니다.
 
-## 4. 보관과 재배포
+| 역할 | 이미지와 태그 |
+| --- | --- |
+| 초기화 · 포털 · 실행기 | `shinkiho/vdi-k6-lab:1.0.1` |
+| 일반 브라우저 | `grafana/k6:2.4.0-with-browser` |
+| 창 크기 시험 · X11 | `shinkiho/vdi-k6-browser:2.4.0-x11.1` |
+| HTTPS 프록시 | `nginx:1.30.9-alpine` |
+| 지표 수집 | `prom/prometheus:v3.17.0` |
+| 대시보드 | `grafana/grafana:13.4.0` |
 
-```bash
-# 소스 변경 후 로컬 빌드가 필요할 때
-bash lab.sh build
-# pull을 마친 PC에서 6개 이미지를 한 파일로 저장
-bash lab.sh save images.tar
-sha256sum images.tar > images.tar.sha256
-# 다른 VM으로 소스 디렉터리와 두 파일을 옮긴 뒤
-sha256sum -c images.tar.sha256
-bash lab.sh load images.tar
-bash lab.sh start
-bash lab.sh test
-```
+두 브라우저 모두 k6 2.4.0과 Chromium 156.0.8078.79를 사용합니다. `x11.1`은 Xvfb, Openbox, xdotool로 창을 제어하는 이미지의 첫 번째 빌드입니다.
 
-이미지 로드 후에는 로컬 태그를 사용합니다. 실제 시험에는 OCI 접속과 영상 접근이 필요합니다. `bash lab.sh pull`로 다시 온라인 이미지 참조로 전환합니다. `bash lab.sh stop`은 컨테이너만 내리고 결과 볼륨을 유지합니다. 시험 종료 후 `docker compose cp runner:/work/k6/시험결과 ./시험결과`, `docker compose cp runner:/work/k6/분석결과 ./분석결과`로 원본과 보고서를 내려받을 수 있습니다. 운영자 암호와 결과를 유지하려면 볼륨을 삭제하지 마세요.
+## 시험 항목
 
-## 구성과 검증 범위
+| 번호 | 시험 내용 | 지원 범위 |
+| --- | --- | --- |
+| 1 | 로그인 시간 | 5회 중 최댓값과 최솟값을 제외한 3회 평균 |
+| 2 | 해상도 동기화 | 최대화와 복원 각 5회, 화면 변화와 영상 검토 |
+| 3 | 사용자 셀프 복구 | 외부 포털 조작은 수동, OCI 재기동과 재연결은 관측 |
+| 4 | 동시 로그인 | 100명 구성, 평균 시간·15초 이내 인원·실패율과 접속 증적 |
+| 5 | 추가 접속과 자동 증설 | 기존 100명 연결 확인 후 1명 추가, VM 복제 여부는 별도 확인 |
+| 6 | 혼합 업무 부하 | 영상과 PDF 500쪽 확인, 1대 사전 점검과 100명 구성 |
+| 7 | 세션별 대역폭 | 기존 기록 분석과 보고서 조회 |
+| 8 | 반출입 통제 | 클립보드·파일 전송·화면 캡처 수동 시연 |
+| 9·10 | 마스터 이미지와 라이브 배포 | 실제 시험 모드에서 OCI 풀로 이동하여 수동 확인 |
 
-- [Compose](compose.yaml), [실제 시험용 추가 설정](compose.live.yaml), [오프라인 추가 설정](compose.offline.yaml), [배포 도구](lab.sh)
-- [실행기](k6/portal/agent.py), [부하 조정](k6/run.py), [세션 유지](k6/lease_worker.py), [브라우저](k6/worker.py), [판정](k6/score.py)
-- [포털](app/index.html), [API](app/server.py), [Grafana 생성기](app/dashboard.py), [보고서](shared/proof.py)
-- [검증 스크립트](tests/smoke.sh)는 오프라인에서만 실행합니다. 5개 시나리오의 k6 구문 분석, 계정·풀 범위 검사, Chromium과 가상 디스플레이, 포털 인증과 실행 차단, 실행기 연결, Prometheus 및 대시보드를 검사합니다. 실제 VDI 접속·성능은 대상 환경에서 별도로 검증해야 합니다.
+[항목별 준비 사항과 해석](docs/operations.md#시험별-준비) · [폐쇄망으로 옮기기](docs/operations.md#이미지-보관과-복원) · [소스 구조](docs/operations.md#소스-구조)
+
+## 라이선스
+
+직접 작성한 코드에는 [MIT 라이선스](LICENSE)를 적용합니다. 외부 소프트웨어와 컨테이너 이미지에는 각각의 라이선스가 적용됩니다.

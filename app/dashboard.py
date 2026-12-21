@@ -1,9 +1,12 @@
 """Generate the provisioned Grafana dashboard without a plugin dependency."""
 import json
+import os
 import sys
 
 DS = dict(type='prometheus',uid='bmt')
 HOME = '__ORIGIN__/'
+OFFLINE = os.getenv('LIVE') != '1'
+POOL_EMPTY = 'OCI 꺼짐' if OFFLINE else '풀 상태 미수집'
 UX = '/grafana/d/lab-ux/'
 MAIN = '/grafana/d/lab-k6/'
 PANELS=[]
@@ -44,7 +47,8 @@ def panel(pos,title,kind,series,unit='short',*,color=None,mapping=None,limit=Non
     opts=dict(reduceOptions=dict(calcs=['lastNotNull'],values=False,fields=''))
     legend=dict(displayMode='list',placement='bottom',showLegend=True)
     if kind=='stat':
-        opts.update(colorMode='value',textMode='value',graphMode='none',justifyMode='center')
+        opts.update(colorMode='value',textMode='value',graphMode='none',justifyMode='center',
+                    text=dict(valueSize=28 if w>=6 else 22))
     elif kind=='bargauge':
         opts.update(displayMode='basic',orientation='horizontal',namePlacement='left',showUnfilled=True)
         if '$test' in title:
@@ -93,17 +97,20 @@ def fallback(p,label):
 
 def overview():
     titles=('로그인 시간  /  15초 이내','해상도 동기화  /  3초 이내','사용자 셀프 복구  /  OCI 관측',
-            '동시 로그인  /  전원 15초 이내, 실패율 0%','자동 증설  /  5분 이내','혼합 업무 부하  /  영상과 PDF 100명, 무작위 3명 검증',
+            '동시 로그인  /  15초 이내 인원과 실패율','자동 증설  /  5분 이내','혼합 업무 부하  /  영상과 PDF 100명, 무작위 3명 검증',
             '세션당 평균·피크 대역폭  /  WebSocket 내부 측정, 공식 채점 제외')
     for i,title in enumerate(titles,1):
         pos=(((i-1)%3)*8,((i-1)//3)*3,24 if i==7 else 8,3)
         if i==3:
-            p=panel(pos,'3번 '+title,'stat',scoped('phase'),mapping=PHASES,empty='풀 상태 미수집',
+            p=panel(pos,'3번 '+title,'stat',scoped('phase'),mapping=PHASES,empty=POOL_EMPTY,
                     note='현재 선택한 풀의 OCI 관측 상태입니다.')
+            fallback(p,POOL_EMPTY)
             p['fieldConfig']['defaults']['links']=[dict(title='재기동 상태 상세',url=UX+'?${__url_time_range}&${compartment:queryparam}&${pool:queryparam}',targetBlank=True)]
         else:
             p=panel(pos,str(i)+'번 '+title,'stat',
-                    [('bmt_assessment{item="'+str(i)+'"}','{{test}}   {{verdict}}')],
+                    [('bmt_assessment{item="'+str(i)+'"} or on() '
+                      'label_replace(label_replace(vector(-1),"verdict","기록 없음","",""),'
+                      '"destination","#results","","")','{{test}}   {{verdict}}')],
                     note='최근 실행 기준입니다. 판정을 누르면 보고서, 진행 중이면 콘솔을 엽니다.',empty='기록 없음')
             bands(p,'gray',(1,'green'),(2,'orange'),(3,'red'),(4,'blue'))
             p['options']['textMode']='name'
@@ -333,8 +340,9 @@ def infrastructure():
         ('시험 풀','bmt_pool_active','green'),('전체 VDI','bmt_vdi_total','blue'),
         ('현재 연결','bmt_vdi_connected','green'),('대기 VDI','bmt_vdi_free','blue'),
         ('실패','bmt_vdi_failed','orange'),('OCI 수집 지연','time() - bmt_sample_timestamp_seconds','blue')]):
-        panel((4*idx,0,4,4),title,'stat',expr,'s' if idx==5 else 'short',color=col,
-              mapping=[('비활성','red'),('활성','green')] if idx==0 else None)
+        status=panel((4*idx,0,4,4),title,'stat',expr,'s' if idx==5 else 'short',color=col,
+                           mapping=[('비활성','red'),('활성','green')] if idx==0 else None)
+        fallback(status,POOL_EMPTY)
     panel((0,4,13,8),'시험 풀의 할당과 연결 추이','timeseries',
           [('bmt_vdi_'+k,v) for k,v in [('total','전체'),('assigned','할당'),('connected','연결'),('free','대기')]]
           +[('bmt_pool_limit','한도'),('bmt_standby_target','대기 목표')],step=True)
@@ -345,15 +353,18 @@ def infrastructure():
           [('ready','준비'),('submit','로그인 제출'),('taskbar','작업 표시줄'),('response','브라우저 확인'),('failed','오류'),('end','종료')]],step=True)
     panel((14,12,10,8),'k6 VM 자원 사용률','timeseries',
           [('bmt_vm_cpu_percent','CPU'),('bmt_vm_memory_percent','메모리')],'percent',cap=100)
-    panel((0,20,12,6),'실행기와 OCI 수집 상태','state-timeline',
-          [('bmt_collector_online','실행기'),('bmt_oci_fresh','OCI 60초 이내')],mapping=[('지연','orange'),('정상','green')])
+    sources=[('bmt_collector_online','실행기')]
+    if not OFFLINE:
+        sources.append(('bmt_oci_fresh','OCI 60초 이내'))
+    panel((0,20,12,6),'실행기 연결 상태' if OFFLINE else '실행기와 OCI 수집 상태','state-timeline',
+          sources,mapping=[('지연','orange'),('정상','green')])
     panel((12,20,12,6),'시험 실행 구간','state-timeline',[('bmt_test_running','k6')],mapping=[('대기','gray'),('진행 중','blue')])
 
 def experience():
     panel((0,0,6,5),ITEM_NAMES[2],'stat',scenario(2),mapping=RUN)
     for i,(key,title) in enumerate([('maximize','최대화'),('restore','복원')]):
         panel((6+6*i,0,6,5),title+' 평균  /  기준 3초','stat',latest(2,key),'s',limit=3,
-              note='실습의 최근 2번 시험에서 양 끝값을 제외한 평균입니다.')
+              note='최근 2번 시험에서 최댓값과 최솟값을 제외한 평균입니다.')
         panel((i*12,5,12,8),title+' 시간  /  각 회차','bargauge',
               [('bmt_recent_resize_seconds{action="'+key+'"}','{{round}}회')],'s',limit=3,cap=5)
     panel((18,0,6,5),'2번  누적 실행 기록','stat','bmt_runs{item="2"}',color='blue')

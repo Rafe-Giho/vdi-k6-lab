@@ -71,6 +71,7 @@ input[type=search]{width:260px}
 header{background:white;position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line)}
 .mast{height:var(--top);gap:clamp(28px,5.5vw,110px)}
 .brand{flex:none;line-height:1.1;letter-spacing:-.035em;gap:11px}
+.brand span:only-child{display:block;margin:0;padding:0;border:0;font-weight:700;font-size:21px;color:#162d50;overflow-wrap:anywhere}
 .brand img{display:block;width:166px;height:59px;object-fit:cover;object-position:center}
 .brand span{font-size:18px;color:#424e5d;border-left:1px solid #c8cdd3;padding-left:14px;margin-left:3px;font-weight:500}
 nav{gap:clamp(22px,2.55vw,48px);height:100%;align-items:stretch}
@@ -85,6 +86,7 @@ nav a[aria-current]::after{position:absolute;content:'';inset:auto 0 -1px;height
 #refresh,#close{display:grid;place-items:center;height:40px;width:40px;border-radius:6px;flex:none}
 #refresh:hover,#close:hover{background:var(--wash);color:var(--ink)}
 #refresh:disabled{opacity:.55}
+#warning.preview,body[data-live="false"] #block{background:#edf4ff;color:#234979;line-height:1.6}
 #warning,#archiveError,#block,.summaryError{color:#a43125;background:#fff1ec;padding:14px 18px;border-radius:7px;margin:0 0 16px}
 #progress{margin:0 0 22px;border:1px solid #bacbe0;border-radius:10px;background:#f5f8fc;padding:14px 20px 18px}
 .progressHead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;align-items:center;gap:8px 24px}
@@ -313,6 +315,7 @@ button.mapUser:hover{border-color:#7093c8;background:#f0f6ff}
   mask-size:calc(100% / var(--units,110)) 100%;
 }
 #capacity span,.legendItem i{background:var(--swatch)}
+#legend:has(.muted){display:block;margin-top:0}
 #legend{display:flex;align-items:center;gap:8px clamp(18px,2.4vw,42px);flex-wrap:wrap;margin-top:17px}
 .legendItem{gap:8px;font-size:17px;color:#495664;text-align:left;overflow-wrap:anywhere;min-width:0}
 .legendItem i,.desktopStatus:before{height:12px;width:12px;border-radius:2px;flex:none}
@@ -343,10 +346,20 @@ button.scenarioSelect:hover strong,a.scenario:hover strong,.scenarioSelect[aria-
   width:100px;height:44px;margin-right:12px;white-space:nowrap;
   background:#fff;color:#25405f;border:1px solid #cdd6e2;border-radius:6px;font-size:16px;font-weight:600;
 }
-.card:disabled{pointer-events:none;opacity:1;-webkit-text-fill-color:currentColor}
+.scenario:not(a) span.card{font-weight:500;color:var(--muted);border:0;background:transparent}
 a.card,a.scenario .card{color:#204fa5}
 button.card:enabled:hover,a.card:hover,a.scenario:hover .card{border-color:#2e4e78;background:#f8fafc}
 #focusBody{padding:18px 0 0}
+.guide{line-height:1.7;margin-bottom:22px}
+.guideMode{display:inline-block;font-size:15px;color:#274fa5;background:#edf3ff;border-radius:5px;padding:3px 10px;margin:2px 0 22px}
+.guide ol{list-style:none;padding:0;margin:18px 0 26px;counter-reset:step}
+.guide li{position:relative;padding:0 0 20px 44px;counter-increment:step;color:#34465b}
+.guide li:last-child{padding-bottom:0}
+.guide li:before{content:counter(step);display:grid;place-items:center;position:absolute;left:0;top:0;background:#e9f1fa;color:#204576;font-weight:600;border-radius:50%;width:29px;height:29px}
+.guide li:not(:last-child):after{content:"";position:absolute;left:14px;top:32px;bottom:3px;border-left:1px solid #d6e1ef}
+.guideGoal{padding:15px 18px;margin:12px 0 18px;border-radius:6px;color:#194583;background:#f1f6fc;font-weight:600}
+.guide .muted{font-size:16px}
+.runGrid>.muted{grid-column:1 / -1;background:#f6f8fb;padding:22px;border-radius:8px}
 .pickerNav{display:flex;gap:5px;min-width:0;max-width:62%;align-items:center}
 #focusTitle{flex:1 1 100%;line-height:1.35}
 #insight .pickerNav{width:100%;max-width:100%}
@@ -539,6 +552,7 @@ button.card:enabled:hover,a.card:hover,a.scenario:hover .card{border-color:#2e4e
 .termTop strong{font-weight:500;white-space:pre-wrap}
 #termState{color:#9de6cb;flex:none}
 #termBody{min-height:450px;max-height:65vh;overflow:auto;padding:18px 24px 22px;letter-spacing:0;font:16px/1.77 Consolas,Portal,'Malgun Gothic',monospace}
+#termBody.idle{min-height:210px;line-height:2.1}
 #termBody:focus-visible{outline-offset:-3px}
 #command{background:#18222f;color:#ffc297;overflow-wrap:anywhere;white-space:pre-wrap;padding:14px;border-radius:7px}
 .traceHead{display:grid;grid-template-columns:144px 1fr;gap:16px;padding:10px 24px;color:#bdcbdc;font-size:15px;border-bottom:1px solid #3d4c5e}

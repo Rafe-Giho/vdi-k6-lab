@@ -1,6 +1,7 @@
 **
 !Dockerfile*
 !requirements.txt
+!LICENSE
 !app/
 !app/**
 !k6/
@@ -17,5 +18,20 @@
 **/*.pyc
 
 !examples/
+examples/*
 !examples/branding.json
 !examples/logo.jpg
+
+# Keep runtime artifacts out even if results are copied under k6/.
+**/시험결과/
+**/분석결과/
+**/.env*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.cred
+**/*.crt
+**/*.pdf
+**/*.ndjson
+**/accounts.json
+**/operator.txt
