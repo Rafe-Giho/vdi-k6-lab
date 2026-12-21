@@ -4,7 +4,7 @@
 
 OCI Secure Desktops의 Windows VDI를 시험하고 로그인 시간, 해상도 변화, 동시 접속 수와 영상·PDF 작업 결과를 한곳에서 확인합니다. Linux VM 한 대에서 한국어 포털, k6 실행기와 모니터링 도구를 함께 구동합니다.
 
-[화면 보기](#화면-보기) · [아키텍처](#아키텍처) · [이미지 버전](#이미지-버전) · [시험 항목](#시험-항목) · [설정과 운영](docs/operations.md) · [검증 범위](docs/verification.md)
+[아키텍처](#아키텍처) · [이미지 버전](#이미지-버전) · [화면 보기](#화면-보기) · [시험 항목](#시험-항목) · [설정과 운영](docs/operations.md) · [검증 범위](docs/verification.md)
 
 ## 빠른 시작
 
@@ -26,6 +26,54 @@ bash lab.sh password
 
 다른 포트를 쓸 때는 저장소의 `.env`에 `LAB_PORT=8788`을 설정하고 다시 시작하세요. 실제 시험에 필요한 대상, 계정, 비밀번호와 PDF는 [운영 가이드](docs/operations.md)에 따라 **로컬 `input/`에서만** 지정합니다.
 
+## 아키텍처
+
+[![단일 VM의 시험 포털과 실행기, 브라우저, 모니터링 도구와 OCI 연결 흐름](docs/architecture.svg)](docs/architecture.svg)
+
+- 운영자에게 공개되는 주소는 VM 내부의 `127.0.0.1`뿐입니다. 원격에서는 [SSH 터널](docs/operations.md#접속과-포트)을 사용합니다.
+- 포털은 명령을 보관하고 실행기가 내부망에서 가져갑니다. `/agent`와 `/metrics`는 외부 프록시에서 차단합니다.
+- 점선은 실제 시험 경로입니다. `live`에서 실행기만 Docker 소켓을 사용합니다. 브라우저는 시험 중에 생성되고 세션을 유지하는 경우 해제 시점까지 남습니다.
+
+<details>
+<summary>초기화와 서비스 간 통신 경로 자세히 보기</summary>
+
+```mermaid
+flowchart TB
+    Operator["운영자 브라우저"] -->|"HTTPS · localhost"| N
+    subgraph VM["Linux VM · Compose"]
+        N["Nginx · TLS"] -->|"/"| P["시험 포털"]
+        N -->|"/grafana/"| G["Grafana"]
+        G -->|"지표 조회"| M["Prometheus"]
+        M -->|"5초마다 /metrics"| P
+        R["실행기"] -->|"상태 보고 · 작업 조회"| P
+        R -->|"기록 저장"| D[("시험 결과")]
+        I["초기화"] -->|"인증서와 인증 정보"| N
+        I -->|"대시보드 3종"| G
+        R -.->|"실제 시험 때 생성"| K["k6 Browser · Chromium"]
+        R -.->|"창 크기 시험"| X["k6 Browser · X11"]
+    end
+    R -.->|"인스턴스 주체"| O["OCI API"]
+    K -.-> V["Secure Desktops · Windows VDI"]
+    X -.-> V
+```
+
+</details>
+
+## 이미지 버전
+
+`bash lab.sh images`는 현재 구성의 이미지 이름과 버전을 표시합니다. [해시 확인 방법](docs/images.md)으로 배포 파일의 일치 여부도 확인할 수 있습니다.
+
+| 역할 | 이미지와 태그 |
+| --- | --- |
+| 초기화 · 포털 · 실행기 | `shinkiho/vdi-k6-lab:1.0.1` |
+| 일반 브라우저 | `grafana/k6:2.4.0-with-browser` |
+| 창 크기 시험 · X11 | `shinkiho/vdi-k6-browser:2.4.0-x11.1` |
+| HTTPS 프록시 | `nginx:1.30.9-alpine` |
+| 지표 수집 | `prom/prometheus:v3.17.0` |
+| 대시보드 | `grafana/grafana:13.4.0` |
+
+두 브라우저 모두 k6 2.4.0과 Chromium 156.0.8078.79를 사용합니다. `x11.1`은 Xvfb, Openbox, xdotool로 창을 제어하는 이미지의 첫 번째 빌드입니다.
+
 ## 화면 보기
 
 이미지를 누르면 원본 크기로 볼 수 있습니다. 모두 오프라인으로 구동한 실제 화면입니다. 측정 대기 표시는 시험 기록이 없는 초기 상태입니다.
@@ -43,47 +91,6 @@ bash lab.sh password
 | [Grafana 전체 현황](https://localhost:8787/grafana/d/lab-k6/) | [사용자 경험](https://localhost:8787/grafana/d/lab-ux/) | [시험별 상세](https://localhost:8787/grafana/d/lab-run/) |
 | --- | --- | --- |
 | [![시나리오별 요약](docs/screenshots/lab-k6.png)](docs/screenshots/lab-k6.png) | [![창 크기와 사용자 복구](docs/screenshots/lab-ux.png)](docs/screenshots/lab-ux.png) | [![번호별 시험 상세](docs/screenshots/lab-run.png)](docs/screenshots/lab-run.png) |
-
-## 아키텍처
-
-```mermaid
-flowchart TB
-    Operator["운영자 브라우저"] -->|"HTTPS · localhost"| N
-    subgraph VM["Linux VM 한 대 · Docker Compose"]
-        N["Nginx · 인증과 TLS"] -->|"/"| P["시험 포털"]
-        N -->|"/grafana/"| G["Grafana"]
-        G -->|"지표 조회"| M["Prometheus"]
-        M -->|"5초마다 /metrics"| P
-        R["실행기"] -->|"상태 보고 · 작업 조회"| P
-        R -->|"기록 저장"| D[("원본과 분석 결과")]
-        I["초기화"] -->|"인증서와 인증 정보"| N
-        I -->|"대시보드 3종"| G
-        R -.->|"실제 시험 때 생성"| K["k6 Browser · Chromium"]
-        R -.->|"창 크기 시험"| X["k6 Browser · X11"]
-    end
-    R -.->|"인스턴스 주체"| O["OCI API"]
-    K -.-> V["Secure Desktops · Windows VDI"]
-    X -.-> V
-```
-
-- 운영자에게 공개되는 주소는 VM 내부의 `127.0.0.1`뿐입니다. 원격에서는 [SSH 터널](docs/operations.md#접속과-포트)을 사용합니다.
-- 포털은 명령을 보관하고 실행기가 내부망에서 가져갑니다. `/agent`와 `/metrics`는 외부 프록시에서 차단합니다.
-- 점선은 실제 시험 경로입니다. `live`에서 실행기만 Docker 소켓을 사용합니다. 브라우저는 시험 중에 생성되고 세션을 유지하는 경우 해제 시점까지 남습니다.
-
-## 이미지 버전
-
-`bash lab.sh images`는 현재 구성의 이미지 이름과 버전을 표시합니다. [해시 확인 방법](docs/images.md)으로 배포 파일의 일치 여부도 확인할 수 있습니다.
-
-| 역할 | 이미지와 태그 |
-| --- | --- |
-| 초기화 · 포털 · 실행기 | `shinkiho/vdi-k6-lab:1.0.1` |
-| 일반 브라우저 | `grafana/k6:2.4.0-with-browser` |
-| 창 크기 시험 · X11 | `shinkiho/vdi-k6-browser:2.4.0-x11.1` |
-| HTTPS 프록시 | `nginx:1.30.9-alpine` |
-| 지표 수집 | `prom/prometheus:v3.17.0` |
-| 대시보드 | `grafana/grafana:13.4.0` |
-
-두 브라우저 모두 k6 2.4.0과 Chromium 156.0.8078.79를 사용합니다. `x11.1`은 Xvfb, Openbox, xdotool로 창을 제어하는 이미지의 첫 번째 빌드입니다.
 
 ## 시험 항목
 

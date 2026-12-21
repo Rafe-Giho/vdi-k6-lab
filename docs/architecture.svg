@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="666" viewBox="0 0 1152 666" role="img" aria-labelledby="title desc">
+  <title id="title">단일 VM에서 동작하는 VDI 시험 환경</title>
+  <desc id="desc">운영자는 Nginx를 통해 시험 포털과 Grafana에 접속한다. 실행기는 포털에서 작업을 확인하고 결과를 저장한다. Prometheus는 포털의 지표를 수집한다. 실제 시험에서는 실행기가 OCI API를 조회하고 k6가 Windows VDI에 접속한다.</desc>
+  <defs>
+    <style>
+      text {font-family:"Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;fill:#142b47}
+      .heading {font-size:24px;font-weight:700}
+      .note {font-size:19px;fill:#455e76}
+      .caption {font-size:18px;font-weight:600;fill:#3f5773}
+      .small {font-size:18px;fill:#3c5773}
+      .app {fill:#fff;stroke:#afc5df;stroke-width:2}
+      .service {fill:#e9f1ff;stroke:#80a9e7;stroke-width:2}
+      .test {fill:#eefbf7;stroke:#61b4a8;stroke-width:2}
+      .edge {fill:none;stroke:#476686;stroke-width:2.6;stroke-linejoin:round;marker-end:url(#arrow)}
+      .live {fill:none;stroke:#08796e;stroke-width:2.6;stroke-dasharray:8 5;stroke-linejoin:round;marker-end:url(#action)}
+      .green {fill:#066e63}
+    </style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4 0 8Z" fill="#476686"/>
+    </marker>
+    <marker id="action" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4 0 8Z" fill="#08796e"/>
+    </marker>
+  </defs>
+
+  <rect width="1152" height="666" rx="20" fill="#fff"/>
+  <rect x="20" y="124" width="1112" height="372" rx="22" fill="#f5f8fd" stroke="#c5d5e7" stroke-width="2"/>
+  <g class="caption" text-anchor="end">
+    <text x="1104" y="165">Linux VM 한 대 · Docker Compose</text>
+  </g>
+
+  <rect x="43" y="22" width="283" height="61" rx="13" fill="#193957"/>
+  <g fill="none" stroke="#dbeafe" stroke-width="2.5">
+    <rect x="62" y="38" width="39" height="28" rx="4"/>
+    <path d="M62 46H101M68 42H71M74 42H77"/>
+  </g>
+  <text x="117" y="60" font-size="22" font-weight="600" style="fill:white">운영자 브라우저</text>
+  <path class="edge" d="M150 83V192"/>
+  <text x="168" y="113" class="caption">HTTPS · localhost</text>
+  <g class="note">
+    <path class="edge" d="M665 53H719"/>
+    <text x="733" y="60">기본 연결</text>
+    <path class="live" d="M862 53H916"/>
+    <text x="932" y="60">실제 시험 시 연결</text>
+  </g>
+
+  <!-- Entry point, portal, execution and evidence -->
+  <g text-anchor="middle">
+    <rect x="44" y="195" width="212" height="94" rx="14" class="service"/>
+    <text x="150" y="234" class="heading">Nginx</text>
+    <text x="150" y="265" class="note">인증 · TLS</text>
+    <rect x="332" y="195" width="212" height="94" rx="14" class="service"/>
+    <text x="438" y="234" class="heading">시험 포털</text>
+    <text x="438" y="265" class="note">실행 설정 · 증적 조회</text>
+    <rect x="658" y="195" width="206" height="94" rx="14" class="service"/>
+    <text x="761" y="234" class="heading">실행기</text>
+    <text x="761" y="265" class="note">작업 확인 · 시험 제어</text>
+    <rect x="936" y="195" width="172" height="94" rx="14" class="app"/>
+    <text x="1022" y="234" class="heading">결과 볼륨</text>
+    <text x="1022" y="265" class="note">원본 · 보고서</text>
+    <path class="edge" d="M256 242H328"/>
+    <text x="294" y="228" class="caption">포털</text>
+    <path class="edge" d="M658 242H548"/>
+    <text x="601" y="228" class="caption">/agent</text>
+    <path class="edge" d="M864 242H932"/>
+    <text x="900" y="228" class="caption">저장</text>
+  </g>
+
+  <!-- Monitoring -->
+  <g text-anchor="middle">
+    <rect x="44" y="367" width="212" height="94" rx="14" class="app"/>
+    <text x="150" y="406" class="heading">Grafana</text>
+    <text x="150" y="437" class="note">대시보드 3종</text>
+    <rect x="332" y="367" width="212" height="94" rx="14" class="app"/>
+    <text x="438" y="406" class="heading">Prometheus</text>
+    <text x="438" y="437" class="note">5초마다 지표 수집</text>
+    <path class="edge" d="M150 289V363"/>
+    <path class="edge" d="M438 367V293"/>
+    <path class="edge" d="M256 414H328"/>
+    <text x="294" y="399" class="caption">조회</text>
+  </g>
+  <text x="165" y="334" class="caption">/grafana/</text>
+  <text x="453" y="334" class="caption">/metrics</text>
+
+  <!-- Temporary browsers and real OCI endpoints -->
+  <g text-anchor="middle">
+    <rect x="658" y="367" width="206" height="94" rx="14" class="test"/>
+    <text x="761" y="406" class="heading green">k6 Browser</text>
+    <text x="761" y="437" class="note">일반 시험</text>
+    <rect x="936" y="367" width="172" height="94" rx="14" class="test"/>
+    <text x="1022" y="406" class="heading green">k6 · X11</text>
+    <text x="1022" y="437" class="note">창 크기 시험</text>
+    <path class="live" d="M761 289V363"/>
+    <path class="live" d="M802 289V332H1022V363"/>
+    <text x="912" y="320" class="caption green">브라우저 생성</text>
+    <path class="live" d="M684 289V314H598V589H548"/>
+    <rect x="332" y="545" width="212" height="89" rx="14" class="test"/>
+    <text x="438" y="582" class="heading green">OCI API</text>
+    <text x="438" y="612" class="note">풀 · 세션 상태 조회</text>
+    <path class="live" d="M761 461V541"/>
+    <path class="live" d="M1022 461V541"/>
+    <rect x="658" y="545" width="450" height="89" rx="14" class="test"/>
+    <text x="883" y="582" class="heading green">OCI Secure Desktops</text>
+    <text x="883" y="612" class="note">Windows VDI</text>
+    <text x="892" y="523" class="caption green">VDI 접속</text>
+  </g>
+  <text x="44" y="582" class="heading">OCI 시험 환경</text>
+  <text x="44" y="613" class="note">실제 시험 모드에서 사용</text>
+</svg>
